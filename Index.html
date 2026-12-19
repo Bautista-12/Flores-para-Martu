@@ -1,0 +1,2208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lienzo Botánico</title>
+  <style>
+    :root {
+      --ink: #f4efe6;
+      --muted: #cfc6b5;
+      --gold: #ecd68a;
+      --pink: #ec6ca1;
+      --pink-dark: #c94e82;
+      --pill-bg: rgba(24, 22, 20, 0.78);
+      --pill-border: rgba(255, 244, 222, 0.22);
+      --teal-bg: #102a26;
+      --night-bg: #0f161a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--night-bg);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .screen.active { display: block; }
+
+    canvas.full-stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* ======== BOTONES Y PASTILLAS ESTILO LIENZO ======== */
+    .top-hint {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 24px);
+      background: rgba(18, 16, 16, 0.72);
+      border: 1px solid rgba(255, 248, 232, 0.16);
+      backdrop-filter: blur(6px);
+      color: #f6efe4;
+      font-size: clamp(0.72rem, 1.5vw, 0.85rem);
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 999px;
+      text-align: center;
+      z-index: 10;
+      pointer-events: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--pill-border);
+      background: var(--pill-bg);
+      color: #f7f0e3;
+      backdrop-filter: blur(6px);
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+    }
+    .pill-btn:hover { background: rgba(44, 40, 36, 0.9); transform: translateY(-1px); }
+    .pill-btn:active { transform: scale(0.96); }
+    .pill-btn.active-tab {
+      background: rgba(236, 214, 138, 0.22);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .pill-btn.pink {
+      background: linear-gradient(180deg, #f27cad 0%, var(--pink) 100%);
+      border-color: rgba(255, 214, 230, 0.55);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(236, 108, 161, 0.38);
+    }
+    .pill-btn.pink:hover { background: linear-gradient(180deg, #f68eb9 0%, #e85f99 100%); }
+
+    /* ======== ESCENA 1: INVERNADERO / TIENDA ======== */
+    #screenShop { background: #14223d; }
+    #shopCanvas { cursor: grab; }
+    #shopCanvas:active { cursor: grabbing; }
+
+    .shop-hud-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 clamp(12px, 3vw, 28px);
+      gap: 10px;
+      pointer-events: none;
+      z-index: 8;
+    }
+    .shop-hud-bottom > * { pointer-events: auto; }
+
+    .shop-left-btns, .shop-right-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .shop-right-btns { align-items: flex-end; }
+
+    .walk-controls {
+      display: flex;
+      gap: 6px;
+    }
+    .walk-controls .pill-btn {
+      padding: 6px 12px;
+      font-size: 0.78rem;
+    }
+
+    .basket-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    .basket-wrap:hover { transform: translateY(-3px) scale(1.03); }
+    .basket-wrap.bump { animation: basketBump 0.28s ease; }
+    @keyframes basketBump {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.08) translateY(-5px); }
+      100% { transform: scale(1); }
+    }
+    #basketCanvas {
+      width: clamp(138px, 22vw, 200px);
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.52));
+    }
+    .basket-count {
+      position: absolute;
+      bottom: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(246, 232, 198, 0.92);
+      color: #412c16;
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: clamp(0.75rem, 1.3vw, 0.92rem);
+      font-weight: 700;
+      padding: 2px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+    }
+
+    /* Pistacho globo de diálogo */
+    .pistacho-bubble {
+      position: fixed;
+      z-index: 12;
+      max-width: 240px;
+      background: rgba(249, 241, 224, 0.96);
+      color: #3a2d21;
+      border: 2px solid #8a6d48;
+      border-radius: 16px;
+      padding: 9px 13px;
+      font-size: 0.8rem;
+      line-height: 1.32;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+      opacity: 0;
+      transform: translateY(8px) scale(0.95);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .pistacho-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+    .pistacho-bubble strong { display: block; font-family: Georgia, serif; color: #5b3e22; margin-bottom: 2px; }
+
+    /* ======== ESCENA 2: TALLER / ARMAR RAMO ======== */
+    #screenTaller { background: var(--teal-bg); }
+
+    .taller-panel {
+      position: fixed;
+      top: clamp(22px, 5vh, 46px);
+      right: clamp(12px, 3vw, 34px);
+      width: min(370px, 44vw);
+      max-height: calc(100vh - 140px);
+      display: flex;
+      flex-direction: column;
+      z-index: 7;
+      padding: 8px 6px 12px;
+    }
+
+    .panel-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+      color: var(--gold);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+      margin-bottom: 10px;
+      letter-spacing: 0.01em;
+    }
+
+    .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px 10px;
+      overflow-y: auto;
+      padding: 6px 4px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(236, 214, 138, 0.35) transparent;
+    }
+
+    .shelf-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px 2px 10px;
+      border-bottom: 2.5px solid rgba(196, 166, 114, 0.62);
+      transition: transform 0.14s ease;
+    }
+    .shelf-item:hover { transform: translateY(-2px); }
+    .shelf-item canvas {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: block;
+      transition: box-shadow 0.15s ease;
+    }
+    .shelf-item.paper-item canvas {
+      border-radius: 10px;
+    }
+    .shelf-item.selected canvas {
+      box-shadow: 0 0 0 2.5px #fff9ed, 0 0 18px rgba(255, 240, 200, 0.45);
+    }
+    .shelf-label {
+      background: rgba(247, 242, 232, 0.92);
+      color: #342921;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    .shelf-item.selected .shelf-label {
+      background: var(--pink);
+      color: #fff;
+    }
+
+    .selected-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+      max-height: 62px;
+      overflow-y: auto;
+    }
+    .mini-chip {
+      font-size: 0.72rem;
+      background: rgba(20, 42, 38, 0.8);
+      border: 1px solid rgba(236, 214, 138, 0.35);
+      color: #f6efe2;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .mini-chip:hover { background: rgba(200, 72, 100, 0.55); border-color: #f6a4bc; }
+
+    .taller-footer {
+      position: fixed;
+      left: clamp(12px, 3vw, 28px);
+      right: clamp(12px, 3vw, 28px);
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      z-index: 8;
+      pointer-events: none;
+    }
+    .taller-footer > * { pointer-events: auto; }
+    .footer-hint {
+      background: rgba(14, 16, 15, 0.72);
+      border: 1px solid rgba(255, 248, 232, 0.14);
+      padding: 4px 13px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      color: #efe7d8;
+    }
+    .footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    @media (max-width: 780px) {
+      .taller-panel {
+        top: auto;
+        bottom: 112px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 36vh;
+        background: rgba(12, 30, 27, 0.76);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(236, 214, 138, 0.2);
+        border-radius: 18px;
+        padding: 10px 12px 6px;
+      }
+      .shelf-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px 6px;
+      }
+      .shelf-item canvas { width: 52px; height: 52px; }
+      .panel-title { font-size: 1.35rem; margin-bottom: 4px; }
+      .taller-footer { align-items: center; bottom: 10px; }
+      .footer-row { justify-content: center; }
+      .pill-btn { padding: 7px 13px; font-size: 0.78rem; }
+    }
+
+    /* ======== ESCENA 3: VISTA REGALO ("A ELLOS LES LLEGA ASÍ") ======== */
+    #screenGift {
+      background: radial-gradient(circle at 50% 42%, #1d2a2b 0%, #0e1517 72%);
+    }
+    .gift-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 16px 20px;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .gift-overlay > * { pointer-events: auto; }
+
+    .gift-header {
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+    .gift-header.show { opacity: 1; }
+    .gift-header h2 {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.25rem, 3vw, 1.85rem);
+      color: var(--gold);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+    }
+
+    .gift-bottom {
+      width: min(460px, 94vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .gift-note-card {
+      width: 100%;
+      background: rgba(16, 26, 26, 0.82);
+      border: 1px solid rgba(236, 214, 138, 0.34);
+      backdrop-filter: blur(8px);
+      border-radius: 18px;
+      padding: 14px 18px;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .gift-note-card.show { opacity: 1; transform: translateY(0); }
+    .gift-note-card .para {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--gold);
+      margin-bottom: 5px;
+    }
+    .gift-note-card .msg {
+      color: #f6f0e4;
+      font-size: 0.92rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+    }
+    .gift-note-card .de {
+      margin-top: 8px;
+      text-align: right;
+      color: #d6c9ae;
+      font-size: 0.84rem;
+      font-style: italic;
+    }
+    .gift-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ======== MODAL DEDICATORIA Y COMPARTIR ======== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 16, 15, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: min(440px, 100%);
+      background: #142f2b;
+      border: 1px solid rgba(236, 214, 138, 0.35);
+      border-radius: 22px;
+      padding: 22px 20px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+    }
+    .modal-card h3 {
+      font-family: Georgia, serif;
+      font-style: italic;
+      font-size: 1.5rem;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+    .modal-card p.sub {
+      color: #d3cbba;
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .modal-card input, .modal-card textarea {
+      width: 100%;
+      background: rgba(8, 22, 20, 0.75);
+      border: 1px solid rgba(236, 214, 138, 0.28);
+      color: #f7f1e6;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .modal-card input:focus, .modal-card textarea:focus { border-color: var(--pink); }
+    .modal-card textarea { min-height: 78px; resize: vertical; margin-bottom: 12px; }
+    .modal-link-box {
+      display: none;
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px dashed rgba(236, 214, 138, 0.4);
+      color: #e6ddc8;
+      font-size: 0.74rem;
+      word-break: break-all;
+      font-family: ui-monospace, monospace;
+    }
+    .modal-link-box.show { display: block; }
+    .modal-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    /* ======== TOAST ======== */
+    .toast {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(24, 19, 16, 0.92);
+      border: 1px solid rgba(236, 214, 138, 0.4);
+      color: #fbf3e4;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- ========= ESCENA 1: INVERNADERO / TIENDA ========= -->
+  <section id="screenShop" class="screen">
+    <canvas id="shopCanvas" class="full-stage"></canvas>
+    <div class="top-hint">
+      Arrastra para mirar · rueda o flechas para caminar · toca un cajón para recolectar · acaricia a Pistacho
+    </div>
+
+    <div class="shop-hud-bottom">
+      <div class="shop-left-btns">
+        <div class="walk-controls">
+          <button type="button" class="pill-btn" id="btnWalkIn">↑ Avanzar</button>
+          <button type="button" class="pill-btn" id="btnWalkOut">↓ Atrás</button>
+        </div>
+        <button type="button" class="pill-btn" id="btnEmptyBasket">Vaciar canasta</button>
+      </div>
+
+      <div class="basket-wrap" id="basketWrap" title="Tocá para armar tu ramo">
+        <canvas id="basketCanvas" width="220" height="160"></canvas>
+        <span class="basket-count" id="basketCount">0 flores</span>
+      </div>
+
+      <div class="shop-right-btns">
+        <button type="button" class="pill-btn" id="btnRandomShop">Azar</button>
+        <button type="button" class="pill-btn pink" id="btnGoTaller">Armar ramo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========= ESCENA 2: TALLER / CINTAS Y PAPELES ========= -->
+  <section id="screenTaller" class="screen">
+    <canvas id="tallerCanvas" class="full-stage"></canvas>
+
+    <aside class="taller-panel">
+      <h2 class="panel-title" id="panelTitle">Cintas</h2>
+      <div class="shelf-grid" id="shelfGrid"></div>
+      <div class="selected-bar" id="selectedBar"></div>
+    </aside>
+
+    <div class="taller-footer">
+      <div class="footer-hint">Toca un papel y una cinta para tu ramo</div>
+      <div class="footer-row">
+        <button type="button" class="pill-btn" id="btnBackShop">Volver a la tienda</button>
+        <button type="button" class="pill-btn active-tab" id="tabCintas">Cintas</button>
+        <button type="button" class="pill-btn" id="tabPapeles">Papeles</button>
+        <button type="button" class="pill-btn" id="tabFlores">Flores</button>
+        <button type="button" class="pill-btn" id="btnToggleBackdrop">Mostrador</button>
+        <button type="button" class="pill-btn pink" id="btnOpenShare">Armar y enviar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========= ESCENA 3: VISTA DE REGALO ANIMADA ========= -->
+  <section id="screenGift" class="screen">
+    <canvas id="giftCanvas" class="full-stage"></canvas>
+    <div class="gift-overlay">
+      <div class="gift-header" id="giftHeader">
+        <h2 id="giftHeading">Un ramo de Lienzo Botánico</h2>
+      </div>
+      <div class="gift-bottom">
+        <div class="gift-note-card" id="giftNoteCard">
+          <div class="para" id="giftPara"></div>
+          <div class="msg" id="giftMsg"></div>
+          <div class="de" id="giftDe"></div>
+        </div>
+        <div class="gift-actions">
+          <button type="button" class="pill-btn" id="btnReplayGift">Volver a ver</button>
+          <button type="button" class="pill-btn pink" id="btnNewBouquet">Armar otro ramo</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========= GLOBO DE PISTACHO ========= -->
+  <div class="pistacho-bubble" id="pistachoBubble">
+    <strong>Capuccino</strong>
+    <span id="pistachoText"></span>
+  </div>
+
+  <!-- ========= MODAL DEDICATORIA Y LINK ========= -->
+  <div class="modal-backdrop" id="shareModal">
+    <div class="modal-card">
+      <h3>Listo para enviar</h3>
+      <p class="sub">Escribí una dedicatoria opcional y generá el link para que el ramo florezca al abrirlo.</p>
+      <div class="field-row">
+        <input type="text" id="inputPara" maxlength="42" placeholder="Para..." />
+        <input type="text" id="inputDe" maxlength="42" placeholder="De..." />
+      </div>
+      <textarea id="inputMsg" maxlength="260" placeholder="Escribí unas palabras..."></textarea>
+      <div class="modal-link-box" id="linkBox"></div>
+      <div class="modal-btns">
+        <button type="button" class="pill-btn" id="btnCloseModal">Cerrar</button>
+        <button type="button" class="pill-btn" id="btnPreviewGift">Ver como regalo</button>
+        <button type="button" class="pill-btn pink" id="btnCopyLink">Copiar link</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    /* ============ CONFIGURACIÓN ============ */
+    const NOMBRE_FLORERIA = 'Lienzo Botánico para Martu';
+    const MAX_FLORES = 20;
+    const TEXT_STREAM =
+      'Maryonoparodeamarteentodamividadisfrutadelascosasbuenasynoteolvidesdelasqueyavivimos';
+    const SPARSE_GLYPHS = '.:·-+*';
+
+    const FLORES = [
+      { id: 'g', nombre: 'Girasol',    plural: 'Girasoles',   main: '#f5b818', alt: '#ffcf3d', core: '#4f2c12', side: 'left',  z0: 0.14, z1: 0.34 },
+      { id: 'c', nombre: 'Crisantemo', plural: 'Crisantemos', main: '#e2542b', alt: '#f58447', core: '#ffd06b', side: 'left',  z0: 0.37, z1: 0.57 },
+      { id: 'p', nombre: 'Peonía',     plural: 'Peonías',     main: '#eb79a4', alt: '#ffc6da', core: '#fff1f5', side: 'left',  z0: 0.60, z1: 0.80 },
+      { id: 'b', nombre: 'Begonia',    plural: 'Begonias',    main: '#e84158', alt: '#ff7d8e', core: '#ffd966', side: 'left',  z0: 0.82, z1: 1.00 },
+      { id: 'r', nombre: 'Rosa',       plural: 'Rosas',       main: '#cf2a50', alt: '#f26f8f', core: '#8d1532', side: 'right', z0: 0.14, z1: 0.34 },
+      { id: 'l', nombre: 'Lavanda',    plural: 'Lavanda',     main: '#9b74e8', alt: '#cfc0ff', core: '#6d47b5', side: 'right', z0: 0.37, z1: 0.57 },
+      { id: 'm', nombre: 'Margarita',  plural: 'Margaritas',  main: '#f4f4ee', alt: '#dcded6', core: '#f4be1f', side: 'right', z0: 0.60, z1: 0.80 },
+      { id: 'o', nombre: 'Orquídea',   plural: 'Orquídeas',   main: '#c978df', alt: '#e5aef2', core: '#74226d', side: 'right', z0: 0.82, z1: 1.00 },
+      { id: 't', nombre: 'Tulipán',    plural: 'Tulipanes',   main: '#e8436c', alt: '#ff9cb5', core: '#5c9149'},
+      { id: 'i', nombre: 'Lirio',      plural: 'Lirios',      main: '#f4f0e4', alt: '#c5d66b', core: '#d95b1e'}
+    ];
+
+    const PAPELES = [
+      { id: 'kraft',     nombre: 'Kraft',     main: '#c9a67c', light: '#e4c7a2', dark: '#98754f' },
+      { id: 'crema',     nombre: 'Crema',     main: '#e6dcc9', light: '#f6f0e3', dark: '#beb19a' },
+      { id: 'rosa',      nombre: 'Rosa',      main: '#e7b4bf', light: '#f8dae1', dark: '#be8592' },
+      { id: 'salvia',    nombre: 'Salvia',    main: '#9ab093', light: '#bed0b8', dark: '#6d8267' },
+      { id: 'terracota', nombre: 'Terracota', main: '#b86852', light: '#d68a73', dark: '#884331' },
+      { id: 'celeste',   nombre: 'Celeste',   main: '#9ec1d6', light: '#c7dfed', dark: '#6f93aa' },
+      { id: 'lila',      nombre: 'Lavanda',   main: '#baa4d9', light: '#dccbf2', dark: '#8b74ad' },
+      { id: 'grafito',   nombre: 'Grafito',   main: '#524e58', light: '#706a78', dark: '#322f36' }
+    ];
+
+    const CINTAS = [
+      { id: 'beige',  nombre: 'Beige',  main: '#d9c7aa', dark: '#a38e6d', hi: '#f2e6d1' },
+      { id: 'dorada', nombre: 'Dorada', main: '#e1b43b', dark: '#a57f1a', hi: '#fae287' },
+      { id: 'roja',   nombre: 'Roja',   main: '#cf3844', dark: '#8f1f28', hi: '#f27882' },
+      { id: 'rosa',   nombre: 'Rosa',   main: '#ea7da1', dark: '#b34c70', hi: '#fcc0d4' },
+      { id: 'blanca', nombre: 'Blanca', main: '#ebe7e0', dark: '#b5afa4', hi: '#ffffff' },
+      { id: 'lila',   nombre: 'Lila',   main: '#9f7be0', dark: '#6f4eb0', hi: '#cbb3f7' },
+      { id: 'salvia', nombre: 'Salvia', main: '#82a579', dark: '#54764c', hi: '#b4d0ad' },
+      { id: 'bordo',  nombre: 'Bordó',  main: '#8e283f', dark: '#5a1423', hi: '#be546c' }
+    ];
+
+    const BOUQUET_SLOTS = [
+      { x: 0.00,  y: -0.02, s: 1.15, r: 0.00 },
+      { x: -0.32, y: -0.16, s: 0.96, r: -0.20 },
+      { x: 0.34,  y: -0.12, s: 0.96, r: 0.22 },
+      { x: -0.14, y: -0.38, s: 1.00, r: -0.08 },
+      { x: 0.18,  y: -0.38, s: 0.92, r: 0.14 },
+      { x: 0.14,  y: 0.16,  s: 0.94, r: 0.12 },
+      { x: -0.44, y: 0.10,  s: 0.92, r: -0.34 },
+      { x: 0.48,  y: 0.12,  s: 0.90, r: 0.34 },
+      { x: -0.08, y: 0.22,  s: 0.90, r: -0.10 },
+      { x: -0.38, y: -0.38, s: 0.84, r: -0.32 },
+      { x: 0.42,  y: -0.34, s: 0.84, r: 0.32 },
+      { x: 0.02,  y: -0.56, s: 0.86, r: 0.04 },
+      { x: -0.24, y: -0.52, s: 0.82, r: -0.24 },
+      { x: 0.28,  y: -0.50, s: 0.82, r: 0.22 }
+    ];
+
+    const FRASES_PISTACHO = [
+         
+        'Hasta luego Mar, le voy a avisar a Bauti que pasaste por acá',
+        'Hola Mar, Bauti te manda saludos desde el alma',
+        '¿Trajiste atún o solo venís a mirar flores gratis?',
+        'Llevá girasoles. O si no me siento arriba de tu teclado.',
+        'Esa cinta está aprobada por mí. No se lo digas a nadie muejejeje.',
+        'Dos caricias más y te perdono que no me hayas traído premios.',
+        'Vigilo la florería las 24hs cuando Bauti no está. Sobre todo en las siestas.',
+        'Tal vez no está aquí, pero Bauti no para de acompañarte.',
+        'Él no te lo dijo porque es una sorpresa, pero aquí entre nos, todas estás flores las cuida para vos.',
+        'Puedo sentir con mis bigotes que estás pasando por un momento dificil, solo no seas tan dura contigo misma',
+        'He visto a Bauti algunas veces leer la biblia y siempre leía lo mismo " Y dijo: "Por eso, el hombre dejará a su madre y a su padre para unirse a su esposa y los dos serán como una sola persona. San Mateo 19:6" ", y puedo decirte que es de vos quien está hablando',
+        'Disfuta de las flores Mar, no duran para siempre. Pero siempre Bauti puede regalarte más jsjsjs',
+        'Que tengas un prrrrfecto día Martu, volvé cuando quieras armar más ramos. Siempre estamos abiertos para vos'
+    ];
+
+    /* ============ ESTADO ============ */
+    let mode = 'shop'; // 'shop' | 'taller' | 'gift'
+    let activeTab = 'cintas'; // 'cintas' | 'papeles' | 'flores'
+    let tallerBackdrop = 'estudio'; // 'estudio' | 'mostrador'
+    let state = {
+      f: ['g', 'm', 'l', 'c', 'p', 'g', 'm', 'o'],
+      p: 'kraft',
+      c: 'beige',
+      para: '',
+      de: '',
+      msg: ''
+    };
+    let giftData = null;
+
+    // Cámara invernadero
+    let cam = { z: -0.06, lookX: 0, lookY: 0.03 };
+    let dragState = { down: false, sx: 0, sy: 0, lx: 0, ly: 0, dist: 0 };
+    let shopDirty = true;
+    let tallerDirty = true;
+    let shopHits = []; // [{ type, id, x, y, w, h, z }]
+    let pistachoHit = null;
+    let pistachoIdx = 0;
+    let pistachoPurrUntil = 0;
+    let pistachoBlinkAt = performance.now() + 2600;
+    let pistachoBubbleTimer = null;
+
+    // Partículas y animación de regalo
+    let sparkles = [];
+    let giftStart = 0;
+    let giftUIRevealed = false;
+    let shopBaked = document.createElement('canvas');
+    let tallerBaked = document.createElement('canvas');
+    let lowBuf = document.createElement('canvas');
+    let lowCtx = lowBuf.getContext('2d', { willReadFrequently: true });
+
+    const $ = s => document.querySelector(s);
+    const toast = (() => {
+      let t;
+      return msg => {
+        const el = $('#toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(t);
+        t = setTimeout(() => el.classList.remove('show'), 2300);
+      };
+    })();
+
+    document.title = NOMBRE_FLORERIA;
+
+    /* ============ HELPERS DE DIBUJO ============ */
+    function rrect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function getFlower(id) { return FLORES.find(x => x.id === id) || FLORES[0]; }
+    function getPaper(id) { return PAPELES.find(x => x.id === id) || PAPELES[0]; }
+    function getRibbon(id) { return CINTAS.find(x => x.id === id) || CINTAS[0]; }
+
+    function hashNum(n) {
+      const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    /* Dibuja cualquier especie de flor en coordenadas locales */
+    function drawFlower(ctx, id, cx, cy, r, rot = 0, bloom = 1) {
+      if (bloom <= 0.02) return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.scale(bloom, bloom);
+
+      if (id === 'g') { // Girasol
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2;
+          ctx.save();
+          ctx.rotate(a);
+          ctx.fillStyle = i % 2 ? '#ffd238' : '#f0a611';
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.66, r * 0.22, r * 0.44, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#47250d';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#73441c';
+        ctx.beginPath();
+        ctx.arc(-r * 0.08, -r * 0.08, r * 0.21, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'm') { // Margarita
+        for (let i = 0; i < 10; i++) {
+          ctx.save();
+          ctx.rotate((i / 10) * Math.PI * 2);
+          ctx.fillStyle = i % 2 ? '#ffffff' : '#e6e8df';
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.62, r * 0.19, r * 0.42, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#f5be1d';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'c') { // Crisantemo
+        for (let ring = 0; ring < 2; ring++) {
+          const n = ring === 0 ? 12 : 9;
+          const dist = ring === 0 ? r * 0.6 : r * 0.34;
+          for (let i = 0; i < n; i++) {
+            ctx.save();
+            ctx.rotate((i / n) * Math.PI * 2 + ring * 0.2);
+            ctx.fillStyle = ring === 0 ? '#d84523' : '#f3843c';
+            ctx.beginPath();
+            ctx.ellipse(0, -dist, r * 0.17, r * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        ctx.fillStyle = '#ffd26a';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.20, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'l') { // Lavanda
+        ctx.strokeStyle = '#5f8b4e';
+        ctx.lineWidth = Math.max(1.2, r * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.9);
+        ctx.lineTo(0, -r * 0.9);
+        ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const yy = -r * 0.78 + i * (r * 0.27);
+          const sp = r * (0.20 + (i / 6) * 0.20);
+          ctx.fillStyle = i % 2 ? '#c4b0ff' : '#8e65df';
+          ctx.beginPath();
+          ctx.ellipse(-sp * 0.65, yy, sp * 0.55, r * 0.17, -0.35, 0, Math.PI * 2);
+          ctx.ellipse(sp * 0.65, yy, sp * 0.55, r * 0.17, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#b494f8';
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.95, r * 0.20, r * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'p') { // Peonía
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.fillStyle = i % 2 ? '#eb78a3' : '#f7a5c3';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r * 0.44, Math.sin(a) * r * 0.44, r * 0.44, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.3;
+          ctx.fillStyle = '#ffd6e5';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r * 0.20, Math.sin(a) * r * 0.20, r * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#f8d26b';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'b') { // Begonia
+        for (let i = 0; i < 6; i++) {
+          ctx.save();
+          ctx.rotate((i / 6) * Math.PI * 2);
+          ctx.fillStyle = i % 2 ? '#f04358' : '#ff7b8a';
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.48, r * 0.36, r * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#ffd95e';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'r') { // Rosa
+        ctx.fillStyle = '#9e1939';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          ctx.fillStyle = i % 2 ? '#d62f58' : '#ea567a';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32, r * 0.44, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#f995ae';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#9e1939';
+        ctx.lineWidth = Math.max(1.2, r * 0.10);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.18, 0.2, Math.PI * 1.65);
+        ctx.stroke();
+      } else if (id=== 'o') { // Orquídea
+        ctx.fillStyle = '#cf85e6';
+        ctx.beginPath(); ctx.ellipse(0, -r * 0.56, r * 0.32, r * 0.46, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#bc62d6';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.56, -r * 0.04, r * 0.46, r * 0.32, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.56, -r * 0.04, r * 0.46, r * 0.32, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e2a8f2';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.32, r * 0.50, r * 0.30, r * 0.42, 0.45, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.32, r * 0.50, r * 0.30, r * 0.42, -0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7b2272';
+        ctx.beginPath(); ctx.ellipse(0, r * 0.12, r * 0.28, r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe073';
+        ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 't') { // Tulipán
+        // Tallo y hojas verdes
+        ctx.fillStyle = '#579448';
+        ctx.fillRect(-r * 0.07, r * 0.40, r * 0.14, r * 0.52);
+        ctx.fillStyle = '#65ab52';1
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.34, r * 0.58, r * 0.15, r * 0.38, -0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(r * 0.34, r * 0.58, r * 0.15, r * 0.38, 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        // Pétalos laterales (puntas exteriores de la copa)
+        ctx.fillStyle = '#c92652';
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.52);
+        ctx.quadraticCurveTo(-r * 0.64, r * 0.38, -r * 0.54, -r * 0.54);
+        ctx.quadraticCurveTo(-r * 0.18, -r * 0.10, 0, r * 0.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.52);
+        ctx.quadraticCurveTo(r * 0.64, r * 0.38, r * 0.54, -r * 0.54);
+        ctx.quadraticCurveTo(r * 0.18, -r * 0.10, 0, r * 0.18);
+        ctx.closePath();
+        ctx.fill();
+        // Pétalo central y brillo
+        ctx.fillStyle = '#f25c86';
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.52);
+        ctx.quadraticCurveTo(-r * 0.34, r * 0.20, -r * 0.20, -r * 0.38);
+        ctx.quadraticCurveTo(-r * 0.08, -r * 0.72, 0, -r * 0.82);
+        ctx.quadraticCurveTo(r * 0.08, -r * 0.72, r * 0.20, -r * 0.38);
+        ctx.quadraticCurveTo(r * 0.34, r * 0.20, 0, r * 0.52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffb0c7';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.05, -r * 0.16, r * 0.12, r * 0.28, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'i') { // Lirio
+        // 3 pétalos traseros y 3 delanteros en estrella punteada
+        for (const i of [1, 3, 5, 0, 2, 4]) {
+          const back = i % 2 === 1;
+          ctx.save();
+          ctx.rotate((i / 6) * Math.PI * 2);
+          ctx.fillStyle = back ? '#dcd5c3' : '#fbf9f2';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-r * 0.42, -r * 0.36, 0, -r * 0.96);
+          ctx.quadraticCurveTo(r * 0.42, -r * 0.36, 0, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = back ? '#c5d66b' : '#dce88a';
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.24, r * 0.08, r * 0.22, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Garganta verde-limón del centro
+        ctx.fillStyle = '#a8c652';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.17, 0, Math.PI * 2);
+        ctx.fill();
+        // Estambres con puntas naranjas
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+          const sx = Math.cos(a) * r * 0.40;
+          const sy = Math.sin(a) * r * 0.40;
+          ctx.strokeStyle = '#d6d97e';
+          ctx.lineWidth = Math.max(1.2, r * 0.07);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          ctx.fillStyle = '#d95b1e';
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 0.125, 0, Math.PI * 2);
+          ctx.fill();
+        }}
+
+      ctx.restore();
+    }
+
+    /* ============ MOTOR DE MOSAICO TIPOGRÁFICO ============ */
+    function renderMosaic(targetCtx, outW, outH, cellW, cellH, drawLowFn, opts = {}) {
+      const cols = Math.max(10, Math.floor(outW / cellW));
+      const rows = Math.max(10, Math.floor(outH / cellH));
+      if (lowBuf.width !== cols || lowBuf.height !== rows) {
+        lowBuf.width = cols;
+        lowBuf.height = rows;
+      }
+      lowCtx.clearRect(0, 0, cols, rows);
+      drawLowFn(lowCtx, cols, rows);
+
+      const img = lowCtx.getImageData(0, 0, cols, rows).data;
+      targetCtx.save();
+      if (opts.clear !== false) {
+        if (opts.bg) {
+          targetCtx.fillStyle = opts.bg;
+          targetCtx.fillRect(0, 0, outW, outH);
+        } else {
+          targetCtx.clearRect(0, 0, outW, outH);
+        }
+      }
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      const fontSize = Math.max(5.5, Math.round(cellH * (opts.fontScale || 1.12)));
+      targetCtx.font = `700 ${fontSize}px ui-monospace, "Courier New", Menlo, monospace`;
+
+      const minAlpha = opts.minAlpha ?? 22;
+      const fillAlpha = opts.fillAlpha ?? 0.34;
+      const offsetX = (outW - cols * cellW) / 2;
+      const offsetY = (outH - rows * cellH) / 2;
+      const boost = opts.boost ?? 18;
+
+      for (let y = 0; y < rows; y++) {
+        const py = offsetY + y * cellH + cellH * 0.52;
+        const rowSeed = y * 13;
+        for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4;
+          const a = img[i + 3];
+          if (a < minAlpha) continue;
+
+          const r = img[i];
+          const g = img[i + 1];
+          const b = img[i + 2];
+          const alphaNorm = a / 255;
+
+          if (fillAlpha > 0) {
+            targetCtx.fillStyle = `rgba(${r},${g},${b},${(fillAlpha * alphaNorm).toFixed(2)})`;
+            targetCtx.fillRect(offsetX + x * cellW, offsetY + y * cellH, cellW + 0.3, cellH + 0.3);
+          }
+
+          const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          const ch = (lum < 48 && opts.sparseDark)
+            ? SPARSE_GLYPHS[(x + y) % SPARSE_GLYPHS.length]
+            : TEXT_STREAM[(rowSeed + x) % TEXT_STREAM.length];
+
+          const rr = Math.min(255, r + boost);
+          const gg = Math.min(255, g + boost);
+          const bb = Math.min(255, b + boost);
+          targetCtx.fillStyle = `rgba(${rr},${gg},${bb},${alphaNorm.toFixed(2)})`;
+          targetCtx.fillText(ch, offsetX + x * cellW + cellW * 0.5, py);
+        }
+      }
+      targetCtx.restore();
+    }
+
+    /* ============ DIBUJO DE PISTACHO (GATITO GUARDIÁN) ============ */
+    function drawPistacho(ctx, cx, cy, s, blink = false, purring = false) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      if (purring) ctx.rotate(Math.sin(performance.now() * 0.03) * 0.06);
+
+      // Cola
+      ctx.strokeStyle = '#cbb38d';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(22, 26);
+      ctx.quadraticCurveTo(46, purring ? 4 : 18, 38, purring ? -10 : 2);
+      ctx.stroke();
+
+      // Cuerpo
+      ctx.fillStyle = '#dec9a6';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 28, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rayas atigradas lomo
+      ctx.fillStyle = '#9e8159';
+      ctx.fillRect(-16, 6, 8, 5);
+      ctx.fillRect(6, 8, 10, 5);
+
+      // Orejas
+      ctx.fillStyle = '#d3bb95';
+      ctx.beginPath();
+      ctx.moveTo(-22, -16); ctx.lineTo(-18, -38); ctx.lineTo(-2, -24); ctx.closePath();
+      ctx.moveTo(22, -16); ctx.lineTo(18, -38); ctx.lineTo(2, -24); ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#e7a9a9';
+      ctx.beginPath();
+      ctx.moveTo(-18, -19); ctx.lineTo(-16, -32); ctx.lineTo(-6, -23); ctx.closePath();
+      ctx.moveTo(18, -19); ctx.lineTo(16, -32); ctx.lineTo(6, -23); ctx.closePath();
+      ctx.fill();
+
+      // Cabeza
+      ctx.fillStyle = '#e8d6b7';
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 24, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rayitas frente
+      ctx.strokeStyle = '#9e8159';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-6, -25); ctx.lineTo(-5, -19);
+      ctx.moveTo(0, -26); ctx.lineTo(0, -19);
+      ctx.moveTo(6, -25); ctx.lineTo(5, -19);
+      ctx.stroke();
+
+      // Ojos (serios o felices si ronronea)
+      if (purring) {
+        ctx.strokeStyle = '#382b20';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(-9, -8, 5, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(9, -8, 5, Math.PI, 0);
+        ctx.stroke();
+      } else if (blink) {
+        ctx.strokeStyle = '#382b20';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-13, -9); ctx.lineTo(-5, -9);
+        ctx.moveTo(5, -9); ctx.lineTo(13, -9);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#34261c';
+        ctx.beginPath();
+        ctx.arc(-9, -9, 3.6, 0, Math.PI * 2);
+        ctx.arc(9, -9, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#5c4632';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-16, -15); ctx.lineTo(-4, -12);
+        ctx.moveTo(16, -15); ctx.lineTo(4, -12);
+        ctx.stroke();
+      }
+
+      // Nariz y bigotes
+      ctx.fillStyle = '#d98a8a';
+      ctx.beginPath();
+      ctx.moveTo(-3, -4); ctx.lineTo(3, -4); ctx.lineTo(0, 0); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#5a4532';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-26, -5); ctx.lineTo(-14, -4);
+      ctx.moveTo(-25, 0); ctx.lineTo(-14, -1);
+      ctx.moveTo(26, -5); ctx.lineTo(14, -4);
+      ctx.moveTo(25, 0); ctx.lineTo(14, -1);
+      ctx.stroke();
+
+      // Patitas
+      ctx.fillStyle = '#f2e4cc';
+      ctx.beginPath();
+      ctx.ellipse(-10, 36, 8, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(10, 36, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function triggerPistacho(anchorX, anchorY) {
+      pistachoIdx = (pistachoIdx + 1) % FRASES_PISTACHO.length;
+      pistachoPurrUntil = performance.now() + 1800;
+      const bubble = $('#pistachoBubble');
+      $('#pistachoText').textContent = FRASES_PISTACHO[pistachoIdx];
+      const bx = Math.max(12, Math.min(window.innerWidth - 252, anchorX - 180));
+      const by = Math.max(60, Math.min(window.innerHeight - 170, anchorY - 110));
+      bubble.style.left = bx + 'px';
+      bubble.style.top = by + 'px';
+      bubble.classList.add('show');
+      clearTimeout(pistachoBubbleTimer);
+      pistachoBubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3200);
+      spawnBurst(anchorX, anchorY - 26, '#f6a7c1', 9);
+      if (mode === 'shop') shopDirty = true;
+      if (mode === 'taller') tallerDirty = true;
+    }
+
+    /* ============ ESCENA 1: INVERNADERO ============ */
+    function renderShopBaked(w, h) {
+      shopBaked.width = w;
+      shopBaked.height = h;
+      const sctx = shopBaked.getContext('2d');
+      const cellW = w < 640 ? 6 : 7;
+      const cellH = w < 640 ? 7 : 8;
+      const hits = [];
+
+      // Proyección perspectiva
+      const vpX0 = 0.5;
+      const vpY0 = 0.53;
+      const focal = 0.85;
+      const proj = (wx, wy, wz, cw, ch) => {
+        const dz = Math.max(0.08, wz - cam.z);
+        const sc = ch * focal;
+        const sx = (vpX0 - cam.lookX * 0.35) * cw + (wx / dz) * sc;
+        const sy = (vpY0 + cam.lookY * 0.25) * ch - (wy / dz) * sc;
+        return { x: sx, y: sy, dz };
+      };
+
+      const labelsToDraw = [];
+
+      renderMosaic(sctx, w, h, cellW, cellH, (ctx, cw, ch) => {
+        // Cielo nocturno
+        const sky = ctx.createLinearGradient(0, 0, 0, ch);
+        sky.addColorStop(0, '#101d3b');
+        sky.addColorStop(0.42, '#223b6c');
+        sky.addColorStop(1, '#121922');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, cw, ch);
+
+        // Estrellas suaves
+        for (let i = 0; i < 42; i++) {
+          ctx.fillStyle = i % 3 ? 'rgba(255,250,220,0.45)' : 'rgba(180,220,255,0.6)';
+          ctx.fillRect(hashNum(i * 3) * cw, hashNum(i * 7 + 1) * ch * 0.42, 1, 1);
+        }
+
+        // Pared trasera (referencia al mostrador terracota + verde petróleo)
+        const bTL = proj(-0.85, 0.72, 1.06, cw, ch);
+        const bTR = proj(0.85, 0.72, 1.06, cw, ch);
+        const bBR = proj(0.85, -0.58, 1.06, cw, ch);
+        const bBL = proj(-0.85, -0.58, 1.06, cw, ch);
+
+        ctx.fillStyle = '#183d36';
+        ctx.beginPath();
+        ctx.moveTo(bTL.x, bTL.y); ctx.lineTo(bTR.x, bTR.y);
+        ctx.lineTo(bBR.x, bBR.y); ctx.lineTo(bBL.x, bBL.y);
+        ctx.closePath();
+        ctx.fill();
+
+        const bMidL = proj(-0.85, 0.25, 1.06, cw, ch);
+        const bMidR = proj(0.85, 0.25, 1.06, cw, ch);
+        ctx.fillStyle = '#8b4533';
+        ctx.beginPath();
+        ctx.moveTo(bMidL.x, bMidL.y); ctx.lineTo(bMidR.x, bMidR.y);
+        ctx.lineTo(bBR.x, bBR.y); ctx.lineTo(bBL.x, bBL.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ventanas cálidas en el fondo
+        for (let k = -1; k <= 1; k++) {
+          const w1 = proj(k * 0.34 - 0.11, 0.10, 1.05, cw, ch);
+          const w2 = proj(k * 0.34 + 0.11, -0.26, 1.05, cw, ch);
+          ctx.fillStyle = '#f2deb1';
+          ctx.fillRect(w1.x, w1.y, Math.max(2, w2.x - w1.x), Math.max(2, w2.y - w1.y));
+        }
+
+        // Pasillo de madera (de atrás hacia adelante)
+        for (let s = 18; s >= 0; s--) {
+          const zA = (s + 1) * 0.056;
+          const zB = s * 0.056;
+          if (zA - cam.z < 0.09) continue;
+          const p1 = proj(-0.46, -0.58, zA, cw, ch);
+          const p2 = proj(0.46, -0.58, zA, cw, ch);
+          const p3 = proj(0.46, -0.58, Math.max(cam.z + 0.09, zB), cw, ch);
+          const p4 = proj(-0.46, -0.58, Math.max(cam.z + 0.09, zB), cw, ch);
+          ctx.fillStyle = s % 2 ? '#594230' : '#4a3626';
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Arcos de vidrio del invernadero
+        ctx.strokeStyle = '#9ec0e6';
+        ctx.lineWidth = Math.max(1, cw * 0.008);
+        for (let r = 0; r <= 7; r++) {
+          const zr = 0.12 + r * 0.135;
+          if (zr - cam.z < 0.09) continue;
+          ctx.beginPath();
+          for (let t = 0; t <= 16; t++) {
+            const ang = Math.PI - (t / 16) * Math.PI;
+            const wx = Math.cos(ang) * 1.15;
+            const wy = 0.25 + Math.sin(ang) * 0.72;
+            const p = proj(wx, wy, zr, cw, ch);
+            if (t === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+
+        // Vigas longitudinales del techo
+        [-0.82, -0.42, 0, 0.42, 0.82].forEach(frac => {
+          const wx = Math.sin(frac * 1.2) * 1.12;
+          const wy = 0.25 + Math.cos(frac * 1.2) * 0.72;
+          const a = proj(wx, wy, Math.max(cam.z + 0.09, 0.06), cw, ch);
+          const b = proj(wx, wy, 1.05, cw, ch);
+          ctx.strokeStyle = 'rgba(182, 212, 245, 0.75)';
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        });
+
+        // Enredaderas colgantes de colores en el techo
+        const vinePalette = ['#f2c84b', '#ec78a8', '#fff4d8', '#c69df2', '#f79c52'];
+        for (let v = 0; v < 26; v++) {
+          const vz = 0.16 + (v / 26) * 0.86;
+          if (vz - cam.z < 0.10) continue;
+          const sideX = (hashNum(v * 5 + 2) - 0.5) * 1.65;
+          const topY = 0.38 + Math.sqrt(Math.max(0.05, 1 - (sideX / 1.15) ** 2)) * 0.56;
+          const len = 0.16 + hashNum(v * 11) * 0.30;
+          const col = vinePalette[v % vinePalette.length];
+          for (let d = 0; d < 7; d++) {
+            const p = proj(sideX + Math.sin(d + v) * 0.03, topY - (d / 7) * len, vz, cw, ch);
+            const rr = Math.max(1.2, (0.042 / p.dz) * ch * 0.35);
+            ctx.fillStyle = d % 2 ? '#598a4f' : col;
+            ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Cajones laterales de flores (de atrás hacia adelante)
+        const baysSorted = FLORES.filter(fl => fl.side).sort((a, b) => b.z0 - a.z0);
+        baysSorted.forEach(fl => {
+          const isLeft = fl.side === 'left';
+          const xIn = isLeft ? -0.46 : 0.46;
+          const xOut = isLeft ? -1.04 : 1.04;
+          const zBack = fl.z1;
+          const zFront = Math.max(cam.z + 0.09, fl.z0);
+          if (zBack - cam.z < 0.11) return;
+
+          // Base de madera del cajón
+          const c1 = proj(xIn, -0.14, zFront, cw, ch);
+          const c2 = proj(xIn, -0.14, zBack, cw, ch);
+          const c3 = proj(xIn, -0.58, zBack, cw, ch);
+          const c4 = proj(xIn, -0.58, zFront, cw, ch);
+          ctx.fillStyle = '#a48358';
+          ctx.beginPath();
+          ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y);
+          ctx.lineTo(c3.x, c3.y); ctx.lineTo(c4.x, c4.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Tablones horizontales del cajón
+          ctx.strokeStyle = '#6c5132';
+          ctx.lineWidth = Math.max(0.8, ch * 0.008);
+          for (let plank = 1; plank <= 3; plank++) {
+            const wy = -0.14 - plank * 0.11;
+            const lA = proj(xIn, wy, zFront, cw, ch);
+            const lB = proj(xIn, wy, zBack, cw, ch);
+            ctx.beginPath(); ctx.moveTo(lA.x, lA.y); ctx.lineTo(lB.x, lB.y); ctx.stroke();
+          }
+
+          // Follaje verde encima
+          const topMid = proj((xIn + xOut) * 0.5, -0.05, (zFront + zBack) * 0.5, cw, ch);
+          const frondA = proj(xIn, -0.08, zBack, cw, ch);
+          const frondB = proj(xOut, 0.08, zFront, cw, ch);
+          const frondC = proj(xIn, -0.14, zFront, cw, ch);
+          ctx.fillStyle = '#477a3f';
+          ctx.beginPath();
+          ctx.moveTo(frondC.x, frondC.y); ctx.lineTo(frondA.x, frondA.y);
+          ctx.lineTo(frondB.x, frondB.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Ramo de flores dentro del cajón
+          for (let k = 0; k < 10; k++) {
+            const fx = xIn + (xOut - xIn) * (0.14 + hashNum(k * 9 + fl.z0 * 50) * 0.72);
+            const fz = zFront + (zBack - zFront) * (0.1 + hashNum(k * 4 + fl.z1 * 30) * 0.8);
+            const fy = -0.06 + hashNum(k * 13) * 0.22;
+            const fp = proj(fx, fy, fz, cw, ch);
+            const fr = Math.max(1.8, (0.095 / fp.dz) * ch * 0.55);
+            drawFlower(ctx, fl.id, fp.x, fp.y, fr, hashNum(k * 3) * 2);
+          }
+
+          // Registrar hitbox y cartel para capa legible
+          const signP = proj(xIn + (isLeft ? -0.02 : 0.02), -0.34, (zFront + zBack) * 0.5, cw, ch);
+          const minX = Math.min(c1.x, c2.x, frondB.x);
+          const maxX = Math.max(c1.x, c2.x, frondB.x);
+          const minY = Math.min(frondB.y, topMid.y - 4);
+          const maxY = Math.max(c3.y, c4.y);
+
+          const scaleX = w / cw;
+          const scaleY = h / ch;
+          hits.push({
+            type: 'flower',
+            id: fl.id,
+            x: minX * scaleX,
+            y: minY * scaleY,
+            w: (maxX - minX) * scaleX,
+            h: (maxY - minY) * scaleY,
+            z: fl.z0
+          });
+
+          labelsToDraw.push({
+            text: fl.plural,
+            x: signP.x * scaleX,
+            y: signP.y * scaleY,
+            scale: Math.max(0.55, Math.min(1.28, 0.58 / signP.dz)),
+            tilt: isLeft ? -0.10 : 0.10
+          });
+        });
+
+        // Zona trasera clickeable para entrar al taller
+        const doorMin = proj(-0.36, 0.22, 1.05, cw, ch);
+        const doorMax = proj(0.36, -0.34, 1.05, cw, ch);
+        hits.push({
+          type: 'door',
+          x: doorMin.x * (w / cw),
+          y: doorMin.y * (h / ch),
+          w: (doorMax.x - doorMin.x) * (w / cw),
+          h: (doorMax.y - doorMin.y) * (h / ch),
+          z: 1.05
+        });
+
+        // Pistacho justo arriba del botón "Azar"
+        const pScale = Math.max(0.18, Math.min(0.42, cw / 440));
+        const azar = $('#btnRandomShop').getBoundingClientRect();
+        let pW = cw * 0.78;
+        let pH = ch * 0.67;
+        if (azar.height > 0) {
+          const centroAzar = ((azar.left + azar.width / 2) / w) * cw;
+          pW = Math.min(cw - 44 * pScale, Math.max(34 * pScale, centroAzar));
+          pH = Math.max(44 * pScale, ((azar.top - 8) / h) * ch - 41 * pScale);
+        }
+        drawPistacho(ctx, pW, pH, pScale, false, performance.now() < pistachoPurrUntil);
+        pistachoHit = {
+          x: (pW - 36 * pScale) * (w / cw),
+          y: (pH - 42 * pScale) * (h / ch),
+          w: 72 * pScale * (w / cw),
+          h: 82 * pScale * (h / ch)
+        };
+      }, { bg: '#101d3b', sparseDark: true, fillAlpha: 0.42, fontScale: 1.15, boost: 16 });
+
+      // Capa nítida de carteles de madera encima del mosaico
+      sctx.save();
+      labelsToDraw.forEach(lb => {
+        sctx.save();
+        sctx.translate(lb.x, lb.y);
+        sctx.rotate(lb.tilt);
+        sctx.scale(lb.scale, lb.scale);
+        sctx.font = 'italic 700 17px Georgia, serif';
+        const tw = sctx.measureText(lb.text).width + 22;
+        sctx.fillStyle = 'rgba(248, 240, 222, 0.94)';
+        sctx.strokeStyle = 'rgba(116, 86, 52, 0.72)';
+        sctx.lineWidth = 2;
+        rrect(sctx, -tw / 2, -16, tw, 30, 6);
+        sctx.fill();
+        sctx.stroke();
+        sctx.fillStyle = '#332418';
+        sctx.textAlign = 'center';
+        sctx.textBaseline = 'middle';
+        sctx.fillText(lb.text, 0, -1);
+        sctx.restore();
+      });
+      sctx.restore();
+
+      shopHits = hits;
+      shopDirty = false;
+    }
+
+    /* ============ CANASTA TEJIDA EN TEXTO ============ */
+    function renderBasket() {
+      const c = $('#basketCanvas');
+      const ctx = c.getContext('2d');
+      renderMosaic(ctx, c.width, c.height, 5.5, 6.2, (bctx, cw, ch) => {
+        // Flores asomando dentro de la canasta
+        const sample = state.f.slice(-10);
+        sample.forEach((fid, idx) => {
+          const t = sample.length === 1 ? 0 : (idx / (sample.length - 1)) * 2 - 1;
+          const fx = cw * (0.5 + t * 0.28);
+          const fy = ch * (0.42 - (1 - Math.abs(t)) * 0.14);
+          drawFlower(bctx, fid, fx, fy, ch * 0.16, t * 0.4);
+        });
+
+        // Asa de mimbre
+        bctx.strokeStyle = '#c49d68';
+        bctx.lineWidth = 2.6;
+        bctx.beginPath();
+        bctx.arc(cw * 0.5, ch * 0.46, cw * 0.30, Math.PI, 0);
+        bctx.stroke();
+
+        // Cuerpo de la canasta
+        bctx.fillStyle = '#cfa770';
+        bctx.beginPath();
+        bctx.moveTo(cw * 0.14, ch * 0.46);
+        bctx.lineTo(cw * 0.86, ch * 0.46);
+        bctx.lineTo(cw * 0.76, ch * 0.94);
+        bctx.lineTo(cw * 0.24, ch * 0.94);
+        bctx.closePath();
+        bctx.fill();
+
+        // Borde trenzado y sombra
+        bctx.fillStyle = '#ab804d';
+        bctx.fillRect(cw * 0.13, ch * 0.44, cw * 0.74, ch * 0.08);
+        bctx.strokeStyle = '#8b6236';
+        bctx.lineWidth = 1;
+        for (let y = 0.58; y < 0.90; y += 0.11) {
+          bctx.beginPath();
+          bctx.moveTo(cw * 0.18, ch * y);
+          bctx.lineTo(cw * 0.82, ch * y);
+          bctx.stroke();
+        }
+      }, { fillAlpha: 0.42, fontScale: 1.15, boost: 12 });
+
+      const n = state.f.length;
+      $('#basketCount').textContent = n === 1 ? '1 flor' : `${n} flores`;
+    }
+
+    /* ============ DIBUJO DEL RAMO COMPLETO (TALLER & REGALO) ============ */
+    function drawBouquetModel(ctx, cx, baseY, scale, cfg, progress = 1) {
+      const paper = getPaper(cfg.p);
+      const ribbon = getRibbon(cfg.c);
+      const flowers = cfg.f.slice(0, MAX_FLORES);
+
+      const easeOut = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+      const stemP = easeOut(progress / 0.36);
+      const leafP = easeOut((progress - 0.22) / 0.34);
+      const wrapP = easeOut((progress - 0.26) / 0.30);
+
+      // Cono trasero de papel (solo en taller o cuando envuelve)
+      if (wrapP > 0.02 && cfg.showPaper !== false) {
+        ctx.save();
+        ctx.globalAlpha = wrapP;
+        ctx.fillStyle = paper.dark;
+        ctx.beginPath();
+        ctx.moveTo(cx, baseY - scale * 0.14);
+        ctx.lineTo(cx - scale * 0.72, baseY - scale * 1.10);
+        ctx.lineTo(cx, baseY - scale * 1.32);
+        ctx.lineTo(cx + scale * 0.72, baseY - scale * 1.10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = paper.light;
+        ctx.beginPath();
+        ctx.moveTo(cx, baseY - scale * 0.18);
+        ctx.lineTo(cx - scale * 0.54, baseY - scale * 1.06);
+        ctx.lineTo(cx, baseY - scale * 1.24);
+        ctx.lineTo(cx + scale * 0.54, baseY - scale * 1.06);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Tallos verdes irradiando desde la atadura
+      const tieY = baseY - scale * 0.18;
+      const countStems = Math.max(6, flowers.length);
+      for (let i = 0; i < countStems; i++) {
+        const t = countStems === 1 ? 0 : (i / (countStems - 1)) * 2 - 1;
+        const botX = cx + t * scale * 0.26;
+        const topX = cx + t * scale * 0.44 * stemP;
+        const topY = tieY - scale * 0.68 * stemP;
+        ctx.strokeStyle = i % 2 ? '#78b849' : '#9ad15c';
+        ctx.lineWidth = Math.max(1.2, scale * 0.042);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(botX, baseY + scale * 0.26);
+        ctx.lineTo(cx + t * scale * 0.08, tieY);
+        ctx.lineTo(topX, topY);
+        ctx.stroke();
+      }
+
+      // Hojas brotando hacia afuera (icónico del video)
+      if (leafP > 0.02) {
+        const leafCount = 9;
+        for (let i = 0; i < leafCount; i++) {
+          const ang = -Math.PI + (i / (leafCount - 1)) * Math.PI;
+          const dist = scale * (0.48 + (i % 2) * 0.22) * leafP;
+          const lx = cx + Math.cos(ang) * dist;
+          const ly = tieY - scale * 0.52 + Math.sin(ang) * dist * 0.58;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang + Math.PI / 2);
+          ctx.fillStyle = i % 2 ? '#59a44a' : '#7ecc5f';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, scale * 0.065 * leafP, scale * 0.15 * leafP, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Flores (ordenadas de atrás hacia adelante)
+      const placed = flowers.map((fid, idx) => ({ fid, idx, sl: BOUQUET_SLOTS[idx % BOUQUET_SLOTS.length] }));
+      placed.sort((a, b) => a.sl.y - b.sl.y);
+      placed.forEach(item => {
+        const start = 0.38 + (item.idx / Math.max(1, flowers.length)) * 0.42;
+        const fp = easeOut((progress - start) / 0.28);
+        if (fp <= 0.02) return;
+        const fx = cx + item.sl.x * scale * (0.65 + fp * 0.35);
+        const fy = (tieY - scale * 0.62) + item.sl.y * scale * 0.65;
+        drawFlower(ctx, item.fid, fx, fy, scale * 0.21 * item.sl.s, item.sl.r, fp);
+      });
+
+      // Pliegues frontales de papel
+      if (wrapP > 0.02 && cfg.showPaper !== false) {
+        ctx.save();
+        ctx.globalAlpha = wrapP * 0.94;
+        ctx.fillStyle = paper.main;
+        ctx.beginPath();
+        ctx.moveTo(cx - scale * 0.16, tieY - scale * 0.04);
+        ctx.lineTo(cx - scale * 0.48, tieY - scale * 0.48);
+        ctx.lineTo(cx + scale * 0.04, tieY + scale * 0.02);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = paper.light;
+        ctx.beginPath();
+        ctx.moveTo(cx + scale * 0.16, tieY - scale * 0.04);
+        ctx.lineTo(cx + scale * 0.48, tieY - scale * 0.48);
+        ctx.lineTo(cx - scale * 0.04, tieY + scale * 0.02);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Banda de cinta y lazo en la cintura
+      if (stemP > 0.4) {
+        ctx.save();
+        const rw = scale * 0.26;
+        const rh = scale * 0.095;
+        // Caídas
+        ctx.fillStyle = ribbon.dark;
+        ctx.beginPath();
+        ctx.moveTo(cx - rw * 0.2, tieY + rh * 0.2);
+        ctx.lineTo(cx - rw * 0.8, tieY + scale * 0.34);
+        ctx.lineTo(cx - rw * 0.45, tieY + scale * 0.36);
+        ctx.lineTo(cx + rw * 0.05, tieY + rh * 0.2);
+        ctx.fill();
+
+        ctx.fillStyle = ribbon.main;
+        ctx.beginPath();
+        ctx.moveTo(cx + rw * 0.2, tieY + rh * 0.2);
+        ctx.lineTo(cx + rw * 0.82, tieY + scale * 0.34);
+        ctx.lineTo(cx + rw * 0.46, tieY + scale * 0.36);
+        ctx.lineTo(cx - rw * 0.04, tieY + rh * 0.2);
+        ctx.fill();
+
+        // Faja horizontal
+        ctx.fillStyle = ribbon.main;
+        ctx.fillRect(cx - rw / 2, tieY - rh / 2, rw, rh);
+        ctx.fillStyle = ribbon.hi;
+        ctx.fillRect(cx - rw / 2, tieY - rh * 0.22, rw, rh * 0.28);
+
+        // Moño
+        ctx.fillStyle = ribbon.main;
+        ctx.beginPath();
+        ctx.ellipse(cx - rw * 0.52, tieY, rw * 0.46, rh * 0.72, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ribbon.dark;
+        ctx.beginPath();
+        ctx.ellipse(cx + rw * 0.52, tieY, rw * 0.46, rh * 0.72, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ribbon.hi;
+        ctx.beginPath();
+        ctx.ellipse(cx, tieY, rw * 0.20, rh * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    /* ============ ESCENA 2: TALLER / CINTAS & PAPELES ============ */
+    function renderTallerBaked(w, h) {
+      tallerBaked.width = w;
+      tallerBaked.height = h;
+      const tctx = tallerBaked.getContext('2d');
+      const isMobile = w <= 780;
+      const cellW = isMobile ? 6 : 6.6;
+      const cellH = isMobile ? 7 : 7.6;
+
+      renderMosaic(tctx, w, h, cellW, cellH, (ctx, cw, ch) => {
+        if (tallerBackdrop === 'mostrador') {
+          // Fondo ventana terracota y jarrón azul (1000153767.png)
+          ctx.fillStyle = '#183f38';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.fillStyle = '#8b4634';
+          ctx.fillRect(cw * 0.05, ch * 0.22, cw * 0.56, ch * 0.60);
+          ctx.fillStyle = '#f2e0ba';
+          ctx.fillRect(cw * 0.11, ch * 0.44, cw * 0.11, ch * 0.24);
+          ctx.fillRect(cw * 0.26, ch * 0.44, cw * 0.11, ch * 0.24);
+          ctx.fillRect(cw * 0.41, ch * 0.44, cw * 0.11, ch * 0.24);
+          // Mostrador claro
+          ctx.fillStyle = '#dfd0b4';
+          ctx.fillRect(0, ch * 0.80, cw, ch * 0.20);
+          // Jarrón azul-turquesa
+          ctx.fillStyle = '#387e85';
+          ctx.fillRect(cw * 0.44, ch * 0.69, cw * 0.045, ch * 0.12);
+          ctx.fillStyle = '#5bb0b8';
+          ctx.fillRect(cw * 0.435, ch * 0.67, cw * 0.055, ch * 0.03);
+        } else {
+          // Pared verde petróleo texturada + estante madera (1000153769.png)
+          const g = ctx.createLinearGradient(0, 0, 0, ch);
+          g.addColorStop(0, '#0f2723');
+          g.addColorStop(0.55, '#193c35');
+          g.addColorStop(1, '#122c27');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.fillStyle = '#ccb691';
+          ctx.fillRect(0, ch * 0.82, cw, ch * 0.18);
+          ctx.fillStyle = '#9e855c';
+          ctx.fillRect(0, ch * 0.82, cw, 1.5);
+        }
+
+        // Ramo protagonista a la izquierda (o centrado arriba en móvil)
+        const bx = isMobile ? cw * 0.5 : cw * 0.30;
+        const by = isMobile ? ch * 0.44 : ch * 0.72;
+        const bs = isMobile ? Math.min(cw * 0.46, ch * 0.36) : Math.min(cw * 0.31, ch * 0.50);
+        drawBouquetModel(ctx, bx, by, bs, state, 1);
+
+        // Pistacho sentado junto al ramo
+        const px = isMobile ? cw * 0.14 : cw * 0.11;
+        const py = isMobile ? ch * 0.46 : ch * 0.77;
+        const ps = isMobile ? 0.22 : 0.30;
+        drawPistacho(ctx, px, py, ps, false, performance.now() < pistachoPurrUntil);
+        pistachoHit = {
+          x: (px - 36 * ps) * (w / cw),
+          y: (py - 42 * ps) * (h / ch),
+          w: 72 * ps * (w / cw),
+          h: 82 * ps * (h / ch)
+        };
+      }, { bg: '#102a26', sparseDark: true, fillAlpha: 0.40, fontScale: 1.14, boost: 16 });
+
+      tallerDirty = false;
+    }
+
+    /* Mini-canvases de estante (rollos de cinta / papeles / flores en texto) */
+    function renderShelfGrid() {
+      const grid = $('#shelfGrid');
+      grid.innerHTML = '';
+      $('#panelTitle').textContent = activeTab === 'cintas' ? 'Cintas' : activeTab === 'papeles' ? 'Papeles' : 'Flores';
+      $('#tabCintas').classList.toggle('active-tab', activeTab === 'cintas');
+      $('#tabPapeles').classList.toggle('active-tab', activeTab === 'papeles');
+      $('#tabFlores').classList.toggle('active-tab', activeTab === 'flores');
+
+      if (activeTab === 'cintas') {
+        CINTAS.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shelf-item' + (state.c === c.id ? ' selected' : '');
+          const cv = document.createElement('canvas');
+          cv.width = 72; cv.height = 72;
+          renderMosaic(cv.getContext('2d'), 72, 72, 4.8, 5.2, (ctx, cw, ch) => {
+            ctx.fillStyle = c.main;
+            ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 0.44, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = c.hi;
+            ctx.beginPath(); ctx.arc(cw * 0.42, ch * 0.36, cw * 0.16, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = c.dark;
+            ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 0.18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#122824';
+            ctx.beginPath(); ctx.arc(cw / 2, ch / 2, cw * 0.09, 0, Math.PI * 2); ctx.fill();
+          }, { fillAlpha: 0.46, fontScale: 1.05, boost: 18 });
+          const lb = document.createElement('span');
+          lb.className = 'shelf-label';
+          lb.textContent = c.nombre;
+          btn.append(cv, lb);
+          btn.onclick = () => { state.c = c.id; tallerDirty = true; renderShelfGrid(); };
+          grid.appendChild(btn);
+        });
+      } else if (activeTab === 'papeles') {
+        PAPELES.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shelf-item paper-item' + (state.p === p.id ? ' selected' : '');
+          const cv = document.createElement('canvas');
+          cv.width = 72; cv.height = 72;
+          renderMosaic(cv.getContext('2d'), 72, 72, 4.8, 5.2, (ctx, cw, ch) => {
+            ctx.fillStyle = p.dark;
+            ctx.fillRect(cw * 0.12, ch * 0.10, cw * 0.76, ch * 0.80);
+            ctx.fillStyle = p.main;
+            ctx.beginPath();
+            ctx.moveTo(cw * 0.12, ch * 0.90);
+            ctx.lineTo(cw * 0.50, ch * 0.12);
+            ctx.lineTo(cw * 0.88, ch * 0.90);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = p.light;
+            ctx.beginPath();
+            ctx.moveTo(cw * 0.50, ch * 0.12);
+            ctx.lineTo(cw * 0.88, ch * 0.90);
+            ctx.lineTo(cw * 0.50, ch * 0.90);
+            ctx.closePath(); ctx.fill();
+          }, { fillAlpha: 0.44, fontScale: 1.05, boost: 15 });
+          const lb = document.createElement('span');
+          lb.className = 'shelf-label';
+          lb.textContent = p.nombre;
+          btn.append(cv, lb);
+          btn.onclick = () => { state.p = p.id; tallerDirty = true; renderShelfGrid(); };
+          grid.appendChild(btn);
+        });
+      } else {
+        FLORES.forEach(fl => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shelf-item';
+          const cv = document.createElement('canvas');
+          cv.width = 72; cv.height = 72;
+          renderMosaic(cv.getContext('2d'), 72, 72, 4.8, 5.2, (ctx, cw, ch) => {
+            drawFlower(ctx, fl.id, cw / 2, ch / 2, cw * 0.42, 0, 1);
+          }, { fillAlpha: 0.42, fontScale: 1.05, boost: 22 });
+          const lb = document.createElement('span');
+          lb.className = 'shelf-label';
+          lb.textContent = '+ ' + fl.nombre;
+          btn.append(cv, lb);
+          btn.onclick = () => {
+            if (state.f.length >= MAX_FLORES) {
+              toast(`Máximo ${MAX_FLORES} flores por ramo`);
+              return;
+            }
+            state.f.push(fl.id);
+            tallerDirty = true;
+            renderSelectedBar();
+            renderBasket();
+            toast(`+1 ${fl.nombre}`);
+          };
+          grid.appendChild(btn);
+        });
+      }
+      renderSelectedBar();
+    }
+
+    function renderSelectedBar() {
+      const bar = $('#selectedBar');
+      bar.innerHTML = '';
+      if (activeTab !== 'flores') return;
+      state.f.forEach((fid, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'mini-chip';
+        chip.textContent = `${getFlower(fid).nombre} ×`;
+        chip.onclick = () => {
+          state.f.splice(idx, 1);
+          tallerDirty = true;
+          renderSelectedBar();
+          renderBasket();
+        };
+        bar.appendChild(chip);
+      });
+    }
+
+    /* ============ PARTÍCULAS Y BUCLE PRINCIPAL ============ */
+    function spawnBurst(x, y, color, n = 10) {
+      for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 2.8;
+        sparkles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          life: 1,
+          size: 3 + Math.random() * 3,
+          color
+        });
+      }
+    }
+
+    const dust = Array.from({ length: 42 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.9 + Math.random() * 1.9,
+      v: 0.008 + Math.random() * 0.016,
+      phase: i * 1.7
+    }));
+
+    function drawSparkles(ctx) {
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const sp = sparkles[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.05;
+        sp.life -= 0.032;
+        if (sp.life <= 0) { sparkles.splice(i, 1); continue; }
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = sp.life;
+        ctx.fillRect(sp.x, sp.y, sp.size, sp.size);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function sizeCanvas(cv) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w;
+        cv.height = h;
+        shopDirty = true;
+        tallerDirty = true;
+      }
+      return { w, h };
+    }
+
+    function tick(now) {
+      if (mode === 'shop') {
+        const cv = $('#shopCanvas');
+        const { w, h } = sizeCanvas(cv);
+        const ctx = cv.getContext('2d');
+        if (shopDirty) renderShopBaked(w, h);
+        ctx.drawImage(shopBaked, 0, 0);
+
+        // Destellos sutiles tipo luciérnagas en el invernadero
+        dust.slice(0, 20).forEach(d => {
+          const yy = ((d.y - now * 0.000018 * d.v * 60) % 1 + 1) % 1;
+          const tw = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.003 + d.phase));
+          ctx.fillStyle = `rgba(255, 240, 190, ${tw.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(d.x * w, yy * h * 0.72, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        drawSparkles(ctx);
+      } else if (mode === 'taller') {
+        const cv = $('#tallerCanvas');
+        const { w, h } = sizeCanvas(cv);
+        const ctx = cv.getContext('2d');
+        if (tallerDirty) renderTallerBaked(w, h);
+        ctx.drawImage(tallerBaked, 0, 0);
+
+        // Guirnalda de luces cálidas parpadeando arriba (1000153769.png)
+        const bulbs = w < 640 ? 8 : 13;
+        for (let i = 0; i < bulbs; i++) {
+          const bx = (i + 0.5) / bulbs * w;
+          const by = 22 + Math.sin((i / bulbs) * Math.PI) * 14;
+          const glow = 0.55 + 0.35 * Math.sin(now * 0.0028 + i * 1.4);
+          const grad = ctx.createRadialGradient(bx, by, 1, bx, by, 20);
+          grad.addColorStop(0, `rgba(255, 242, 180, ${glow.toFixed(2)})`);
+          grad.addColorStop(0.4, `rgba(255, 206, 108, ${(glow * 0.45).toFixed(2)})`);
+          grad.addColorStop(1, 'rgba(255, 206, 108, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(bx, by, 20, 0, Math.PI * 2); ctx.fill();
+        }
+        drawSparkles(ctx);
+      } else if (mode === 'gift') {
+        const cv = $('#giftCanvas');
+        const { w, h } = sizeCanvas(cv);
+        const ctx = cv.getContext('2d');
+        const elapsed = (now - giftStart) / 1000;
+        const progress = Math.min(1, elapsed / 3.2);
+        const sway = progress >= 1 ? Math.sin(now * 0.0018) * 0.032 : 0;
+
+        const g = ctx.createRadialGradient(w * 0.5, h * 0.42, 10, w * 0.5, h * 0.42, Math.max(w, h) * 0.65);
+        g.addColorStop(0, '#1e2c2e');
+        g.addColorStop(1, '#0d1416');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        // Chispas y pétalos suaves flotando alrededor (1000153770.png)
+        dust.forEach(d => {
+          const yy = ((d.y - now * 0.000015 * d.v * 65) % 1 + 1) % 1;
+          const tw = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.0028 + d.phase));
+          ctx.fillStyle = `rgba(244, 248, 255, ${tw.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(d.x * w, yy * h, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Ramo floreciendo en mosaico de texto
+        const cellW = w < 640 ? 6 : 6.8;
+        const cellH = w < 640 ? 7 : 7.8;
+        renderMosaic(ctx, w, h, cellW, cellH, (mctx, cw, ch) => {
+          const bScale = Math.min(cw * 0.40, ch * 0.40);
+          mctx.save();
+          mctx.translate(cw * 0.5, ch * 0.57);
+          mctx.rotate(sway);
+          drawBouquetModel(mctx, 0, bScale * 0.26, bScale, {
+            ...giftData,
+            showPaper: progress > 0.52
+          }, progress);
+          mctx.restore();
+        }, { clear: false, fillAlpha: 0.36, fontScale: 1.15, boost: 22 });
+
+        if (!giftUIRevealed && elapsed > 2.6) {
+          giftUIRevealed = true;
+          $('#giftHeader').classList.add('show');
+          if (giftData.para || giftData.de || giftData.msg) {
+            $('#giftNoteCard').classList.add('show');
+          }
+        }
+        drawSparkles(ctx);
+      }
+
+      if (now > pistachoBlinkAt) {
+        pistachoBlinkAt = now + 2600 + Math.random() * 2400;
+      }
+      requestAnimationFrame(tick);
+    }
+
+    /* ============ NAVEGACIÓN ENTRE ESCENAS ============ */
+    function setMode(next) {
+      mode = next;
+      $('#screenShop').classList.toggle('active', next === 'shop');
+      $('#screenTaller').classList.toggle('active', next === 'taller');
+      $('#screenGift').classList.toggle('active', next === 'gift');
+      $('#pistachoBubble').classList.remove('show');
+      if (next === 'shop') {
+        shopDirty = true;
+        renderBasket();
+      } else if (next === 'taller') {
+        tallerDirty = true;
+        renderShelfGrid();
+      } else if (next === 'gift') {
+        giftStart = performance.now();
+        giftUIRevealed = false;
+        $('#giftHeader').classList.remove('show');
+        $('#giftNoteCard').classList.remove('show');
+        const heading = giftData.para ? `Para ${giftData.para}` : 'Un ramo de Lienzo Botánico';
+        $('#giftHeading').textContent = heading;
+        $('#giftPara').textContent = giftData.para ? `Para: ${giftData.para}` : '';
+        $('#giftMsg').textContent = giftData.msg || '';
+        $('#giftDe').textContent = giftData.de ? `Con cariño, ${giftData.de}` : '';
+      }
+    }
+
+    /* ============ INTERACCIONES DEL INVERNADERO ============ */
+    const shopCanvas = $('#shopCanvas');
+    shopCanvas.addEventListener('pointerdown', e => {
+      dragState = { down: true, sx: e.clientX, sy: e.clientY, lx: cam.lookX, ly: cam.lookY, dist: 0 };
+      shopCanvas.setPointerCapture(e.pointerId);
+    });
+    shopCanvas.addEventListener('pointermove', e => {
+      if (!dragState.down) return;
+      const dx = e.clientX - dragState.sx;
+      const dy = e.clientY - dragState.sy;
+      dragState.dist = Math.hypot(dx, dy);
+      cam.lookX = Math.max(-0.52, Math.min(0.52, dragState.lx - dx / 420));
+      cam.lookY = Math.max(-0.20, Math.min(0.20, dragState.ly + dy / 420));
+      shopDirty = true;
+    });
+    shopCanvas.addEventListener('pointerup', e => {
+      if (!dragState.down) return;
+      dragState.down = false;
+      if (dragState.dist < 10) handleShopTap(e.clientX, e.clientY);
+    });
+    shopCanvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam.z = Math.max(-0.20, Math.min(0.58, cam.z + Math.sign(e.deltaY) * -0.055));
+      shopDirty = true;
+    }, { passive: false });
+
+    function handleShopTap(x, y) {
+      if (pistachoHit && x >= pistachoHit.x && x <= pistachoHit.x + pistachoHit.w &&
+          y >= pistachoHit.y && y <= pistachoHit.y + pistachoHit.h) {
+        triggerPistacho(x, y);
+        return;
+      }
+      // Priorizar cajones más cercanos
+      const hitList = [...shopHits].sort((a, b) => a.z - b.z);
+      for (const h of hitList) {
+        if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
+          if (h.type === 'door') {
+            if (!state.f.length) state.f = ['g', 'm', 'l', 'c'];
+            setMode('taller');
+            return;
+          }
+          if (state.f.length >= MAX_FLORES) {
+            toast(`Canasta llena (${MAX_FLORES} flores)`);
+            return;
+          }
+          const fl = getFlower(h.id);
+          state.f.push(fl.id);
+          renderBasket();
+          const bw = $('#basketWrap');
+          bw.classList.remove('bump'); void bw.offsetWidth; bw.classList.add('bump');
+          spawnBurst(x, y, fl.main, 11);
+          toast(`+1 ${fl.nombre}`);
+          return;
+        }
+      }
+    }
+
+    // Pistacho en taller
+    $('#tallerCanvas').addEventListener('click', e => {
+      if (pistachoHit && e.clientX >= pistachoHit.x && e.clientX <= pistachoHit.x + pistachoHit.w &&
+          e.clientY >= pistachoHit.y && e.clientY <= pistachoHit.y + pistachoHit.h) {
+        triggerPistacho(e.clientX, e.clientY);
+      }
+    });
+
+    // Teclas flechas para caminar
+    window.addEventListener('keydown', e => {
+      if (mode !== 'shop') return;
+      if (e.key === 'ArrowUp' || e.key === 'w') { cam.z = Math.min(0.58, cam.z + 0.06); shopDirty = true; }
+      if (e.key === 'ArrowDown' || e.key === 's') { cam.z = Math.max(-0.20, cam.z - 0.06); shopDirty = true; }
+      if (e.key === 'ArrowLeft' || e.key === 'a') { cam.lookX = Math.max(-0.52, cam.lookX - 0.08); shopDirty = true; }
+      if (e.key === 'ArrowRight' || e.key === 'd') { cam.lookX = Math.min(0.52, cam.lookX + 0.08); shopDirty = true; }
+    });
+
+    /* ============ BOTONES UI ============ */
+    $('#btnWalkIn').onclick = () => { cam.z = Math.min(0.58, cam.z + 0.09); shopDirty = true; };
+    $('#btnWalkOut').onclick = () => { cam.z = Math.max(-0.20, cam.z - 0.09); shopDirty = true; };
+    $('#btnEmptyBasket').onclick = () => { state.f = []; renderBasket(); toast('Canasta vacía'); };
+    $('#btnRandomShop').onclick = () => {
+      const n = 5 + Math.floor(Math.random() * 6);
+      state.f = Array.from({ length: n }, () => FLORES[Math.floor(Math.random() * FLORES.length)].id);
+      state.p = PAPELES[Math.floor(Math.random() * PAPELES.length)].id;
+      state.c = CINTAS[Math.floor(Math.random() * CINTAS.length)].id;
+      renderBasket();
+      toast('¡Ramo sorpresa en la canasta!');
+    };
+    const goTaller = () => {
+      if (!state.f.length) {
+        toast('Tocá un cajón para juntar flores (o usá Azar)');
+        return;
+      }
+      setMode('taller');
+    };
+    $('#btnGoTaller').onclick = goTaller;
+    $('#basketWrap').onclick = goTaller;
+
+    $('#btnBackShop').onclick = () => setMode('shop');
+    $('#tabCintas').onclick = () => { activeTab = 'cintas'; renderShelfGrid(); };
+    $('#tabPapeles').onclick = () => { activeTab = 'papeles'; renderShelfGrid(); };
+    $('#tabFlores').onclick = () => { activeTab = 'flores'; renderShelfGrid(); };
+    $('#btnToggleBackdrop').onclick = () => {
+      tallerBackdrop = tallerBackdrop === 'estudio' ? 'mostrador' : 'estudio';
+      $('#btnToggleBackdrop').textContent = tallerBackdrop === 'estudio' ? 'Mostrador' : 'Estudio';
+      tallerDirty = true;
+    };
+
+    /* ============ COMPARTIR LINK (BASE64 UTF-8 EN HASH) ============ */
+    function encodeGift(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function decodeGift(str) {
+      try {
+        let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = atob(b64);
+        const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function currentPayload() {
+      return {
+        f: state.f.slice(0, MAX_FLORES),
+        p: state.p,
+        c: state.c,
+        para: $('#inputPara').value.trim(),
+        de: $('#inputDe').value.trim(),
+        msg: $('#inputMsg').value.trim()
+      };
+    }
+
+    $('#btnOpenShare').onclick = () => {
+      if (!state.f.length) { toast('Agregá al menos una flor'); return; }
+      $('#shareModal').classList.add('open');
+      $('#linkBox').classList.remove('show');
+    };
+    $('#btnCloseModal').onclick = () => $('#shareModal').classList.remove('open');
+    $('#shareModal').addEventListener('click', e => {
+      if (e.target.id === 'shareModal') $('#shareModal').classList.remove('open');
+    });
+
+    $('#btnCopyLink').onclick = async () => {
+      const url = `${location.href.split('#')[0]}#r=${encodeGift(currentPayload())}`;
+      const lb = $('#linkBox');
+      lb.textContent = url;
+      lb.classList.add('show');
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('¡Link copiado para enviar!');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        toast('¡Link listo y copiado!');
+      }
+    };
+
+    $('#btnPreviewGift').onclick = () => {
+      $('#shareModal').classList.remove('open');
+      giftData = currentPayload();
+      setMode('gift');
+    };
+
+    $('#btnReplayGift').onclick = () => setMode('gift');
+    $('#btnNewBouquet').onclick = () => {
+      history.replaceState(null, '', location.pathname + location.search);
+      setMode('shop');
+    };
+
+    /* ============ ARRANQUE ============ */
+    function checkHash() {
+      if (location.hash.startsWith('#r=')) {
+        const parsed = decodeGift(location.hash.slice(3));
+        if (parsed && Array.isArray(parsed.f) && parsed.f.length) {
+          giftData = parsed;
+          setMode('gift');
+          return true;
+        }
+      }
+      return false;
+    }
+
+    window.addEventListener('resize', () => { shopDirty = true; tallerDirty = true; });
+    window.addEventListener('hashchange', checkHash);
+
+    if (!checkHash()) {
+      setMode('shop');
+    }
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>
